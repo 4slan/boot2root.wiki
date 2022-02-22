@@ -1,0 +1,145 @@
+# Explore ISO file
+Mount ISO file
+```sh
+┌──$ [~/42/2022/boot2root]
+└─>  hdiutil mount BornToSecHackMe-v1.1.iso
+/dev/disk2               /Volumes/BornToSec
+```
+
+Start explore ISO file before installing a VM.
+```sh
+┌──$ [~/42/2022/boot2root]
+└─>  cd /Volumes/BornToSec
+┌──$ [/Volumes/BornToSec]
+└─>  tree -a
+.
+├── .disk
+│   ├── base_installable
+│   ├── cd_type
+│   ├── info
+│   └── release_notes_url
+├── README.diskdefines              # file which may be referenced during installation
+├── casper
+│   ├── README.diskdefines          # file which may be referenced during installation
+│   ├── filesystem.manifest         # file which contains information about the installation packages
+│   ├── filesystem.manifest-desktop # file which contains information about the installation packages
+│   ├── filesystem.size             # the required disk space for OS is usually twice the amount of bytes found in this file
+│   ├── filesystem.squashfs         # read-only file system which is especially used to create Live CD
+│   ├── initrd.gz                   # Gzip compressed data which provides the capability to load a RAM disk by the boot loader
+│   └── vmlinuz                     # Linux kernel x86 boot executable
+├── install
+│   └── memtest
+├── isolinux                        # the folder containing the loader isolinux.bin. It will search for the config file directory in the order /boot/isolinux, /isolinux, /
+│   ├── boot.cat                    # file which is of no interest except it is required
+│   ├── isolinux.bin                # a boot loader for ISO9660 (file system for CD-ROM disks)
+│   ├── isolinux.cfg                # configuration file which contains directives settings for the color and the structure of the menu
+│   ├── splash.png                  # screen image shown at boot
+│   └── vesamenu.c32                # the program which displays the boot menu
+├── md5sum.txt                      # fingerprint (checksum) of disk files
+├── preseed
+│   └── custom.seed
+└── ubuntu
+
+5 directories, 21 files
+```
+
+
+
+
+
+
+
+
+
+
+
+# Install ISO
+
+Change the default networking mode of VM from NAT to Bridge to have more interaction between host machine and VM.
+In bridged networking mode, the default gateway of VM is home router.
+So, after start, VM will get the IP address in the same network range.
+```sh
+┌──$ [~/42/2022/boot2root]
+└─>  VBoxManage modifyvm "boot2root" --nic1 bridged
+```
+
+Run the VM.
+```sh
+┌──$ [~/42/2022/boot2root]
+└─>  VBoxManage startvm "boot2root" --type headless
+Waiting for VM "boot2root" to power on...
+VM "boot2root" has been successfully started.
+```
+
+Find the subnet address and the mask on which actuall device is running.
+```sh
+┌──$ [~/42/2022/boot2root]
+└─>  ifconfig en0
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	ether 4c:32:75:9a:8f:4f
+	inet6 fe80::c8e:b7dd:85d9:5032%en0 prefixlen 64 secured scopeid 0x7
+	inet 192.168.0.13 netmask 0xffffff00 broadcast 192.168.0.255
+	nd6 options=201<PERFORMNUD,DAD>
+	media: autoselect
+	status: active
+```
+
+```
+0xffffff00 -> 255.255.255.0
+192.168.0.13 & 255.255.255.0 = 192.168.0.0/24
+```
+
+```sh
+┌──$ [~/42/2022/boot2root]
+└─>  sudo nmap -sn 192.168.0.0/24
+Password: ******************
+Starting Nmap 7.91 ( https://nmap.org ) at 2022-02-18 17:44 CET
+[...]
+Nmap scan report for 192.168.0.28                              # boot2root IP address
+Host is up (0.00035s latency).                                 # boot2root VM status
+MAC Address: 08:00:27:AC:88:E4 (Oracle VirtualBox virtual NIC) # boot2root MAC address
+-
+Nmap scan report for 192.168.0.13                              # my host
+Host is up.                                                    # my host status
+Nmap done: 256 IP addresses (6 hosts up) scanned in 23.57 seconds
+```
+
+
+By finding the IP address of boot2root VM scan it by runnig default `nmap` command with `-O` option to enable OS detection
+```sh
+┌──$ [~/42/2022/boot2root]
+└─>  sudo nmap -O 192.168.0.28
+Password: ******************
+Starting Nmap 7.91 ( https://nmap.org ) at 2022-02-20 20:18 CET
+Nmap scan report for 192.168.0.28
+Host is up (0.00041s latency).
+Not shown: 994 closed ports
+PORT    STATE SERVICE
+21/tcp  open  ftp
+22/tcp  open  ssh
+80/tcp  open  http
+143/tcp open  imap
+443/tcp open  https
+993/tcp open  imaps
+MAC Address: 08:00:27:AC:88:E4 (Oracle VirtualBox virtual NIC)
+Device type: general purpose
+Running: Linux 3.X
+OS CPE: cpe:/o:linux:linux_kernel:3
+OS details: Linux 3.2 - 3.10, Linux 3.2 - 3.16
+Network Distance: 1 hop
+
+OS detection performed. Please report any incorrect results at https://nmap.org/submit/ .
+Nmap done: 1 IP address (1 host up) scanned in 1.81 seconds
+```
+The scan reveals that a few serices are running and their corresponding ports.
+
+Website on port `80` has title "Hack me if you can". Source code doesn't reveal anything interesting.
+
+Trying access random page, show taht server is running on Apache/2.2.22
+```
+http://192.168.0.28/admin
+Not Found
+
+The requested URL /admin was not found on this server.
+Apache/2.2.22 (Ubuntu) Server at 192.168.0.28 Port 80
+```
